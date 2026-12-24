@@ -1,0 +1,319 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global safety net: default deny everything
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- Global Helpers ---
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerified() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isAdmin() {
+      return isVerified() && (
+        request.auth.token.email.lower() == 'kholilialfaqir42@gmail.com' ||
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+
+    function isValidTier(tier) {
+      return tier in ['Pemula', 'Berkembang', 'Menengah', 'Mahir'];
+    }
+
+    function isValidDifficulty(diff) {
+      return diff in ['Pemula', 'Menengah', 'Mahir'];
+    }
+
+    // --- Entity Validation Blueprints ---
+    function isValidUserProfile(data) {
+      return data.keys().hasAll([
+          'uid', 'displayName', 'role', 'levelName', 'xp', 'stars',
+          'dailyGoalMinutes', 'todayMinutes', 'completedLessonsCount',
+          'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'uid', 'displayName', 'role', 'levelName', 'xp', 'stars',
+          'dailyGoalMinutes', 'todayMinutes', 'streakDays',
+          'completedLessonsCount', 'lastLessonId', 'lastLessonTitle',
+          'preferredSpeed', 'createdAt', 'updatedAt'
+        ]) &&
+        isValidId(data.uid) &&
+        data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 100 &&
+        data.role in ['student', 'admin'] &&
+        isValidTier(data.levelName) &&
+        data.xp is int && data.xp >= 0 && data.xp <= 1000000 &&
+        data.stars is int && data.stars >= 0 && data.stars <= 10000 &&
+        data.dailyGoalMinutes is int && data.dailyGoalMinutes >= 5 && data.dailyGoalMinutes <= 180 &&
+        data.todayMinutes is int && data.todayMinutes >= 0 && data.todayMinutes <= 720 &&
+        (!('streakDays' in data) || (data.streakDays is int && data.streakDays >= 0 && data.streakDays <= 3650)) &&
+        data.completedLessonsCount is int && data.completedLessonsCount >= 0 && data.completedLessonsCount <= 500 &&
+        (!('lastLessonId' in data) || (data.lastLessonId is string && data.lastLessonId.size() <= 120)) &&
+        (!('lastLessonTitle' in data) || (data.lastLessonTitle is string && data.lastLessonTitle.size() <= 160)) &&
+        (!('preferredSpeed' in data) || (data.preferredSpeed is number && data.preferredSpeed >= 0.5 && data.preferredSpeed <= 2.0));
+    }
+
+    function isValidLessonProgress(data) {
+      return data.keys().hasAll(['ownerId', 'lessonId', 'level', 'completed', 'stars', 'bestQuizScore', 'updatedAt']) &&
+        data.keys().hasOnly(['ownerId', 'lessonId', 'level', 'completed', 'stars', 'bestQuizScore', 'updatedAt']) &&
+        isValidId(data.ownerId) &&
+        isValidId(data.lessonId) &&
+        data.level is int && data.level >= 1 && data.level <= 7 &&
+        data.completed is bool &&
+        data.stars is int && data.stars >= 0 && data.stars <= 3 &&
+        data.bestQuizScore is int && data.bestQuizScore >= 0 && data.bestQuizScore <= 100;
+    }
+
+    function isValidQuizResult(data) {
+      return data.keys().hasAll(['ownerId', 'quizId', 'title', 'level', 'score', 'totalQuestions', 'passed', 'createdAt']) &&
+        data.keys().hasOnly(['ownerId', 'quizId', 'title', 'level', 'score', 'totalQuestions', 'passed', 'createdAt']) &&
+        isValidId(data.ownerId) &&
+        isValidId(data.quizId) &&
+        data.title is string && data.title.size() >= 1 && data.title.size() <= 160 &&
+        data.level is int && data.level >= 1 && data.level <= 7 &&
+        data.score is int && data.score >= 0 && data.score <= 100 &&
+        data.totalQuestions is int && data.totalQuestions >= 1 && data.totalQuestions <= 100 &&
+        data.passed is bool;
+    }
+
+    function isValidGameScore(data) {
+      return data.keys().hasAll(['ownerId', 'gameId', 'title', 'bestScore', 'plays', 'bestDifficulty', 'updatedAt']) &&
+        data.keys().hasOnly(['ownerId', 'gameId', 'title', 'bestScore', 'plays', 'bestDifficulty', 'updatedAt']) &&
+        isValidId(data.ownerId) &&
+        isValidId(data.gameId) &&
+        data.title is string && data.title.size() >= 1 && data.title.size() <= 120 &&
+        data.bestScore is int && data.bestScore >= 0 && data.bestScore <= 100000 &&
+        data.plays is int && data.plays >= 1 && data.plays <= 100000 &&
+        isValidDifficulty(data.bestDifficulty);
+    }
+
+    function isValidActivityLog(data) {
+      return data.keys().hasAll(['ownerId', 'title', 'category', 'xpEarned', 'createdAt']) &&
+        data.keys().hasOnly(['ownerId', 'title', 'category', 'xpEarned', 'createdAt']) &&
+        isValidId(data.ownerId) &&
+        data.title is string && data.title.size() >= 1 && data.title.size() <= 160 &&
+        data.category in ['materi', 'game', 'kuis', 'mushaf', 'ustadz'] &&
+        data.xpEarned is int && data.xpEarned >= 0 && data.xpEarned <= 500;
+    }
+
+    function isValidCustomLesson(data) {
+      return data.keys().hasAll(['authorId', 'title', 'level', 'category', 'explanation', 'reference', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['authorId', 'title', 'level', 'category', 'arabicText', 'transliteration', 'explanation', 'audioUrl', 'reference', 'createdAt', 'updatedAt']) &&
+        isValidId(data.authorId) &&
+        data.title is string && data.title.size() >= 2 && data.title.size() <= 160 &&
+        data.level is int && data.level >= 1 && data.level <= 7 &&
+        data.category is string && data.category.size() >= 1 && data.category.size() <= 80 &&
+        (!('arabicText' in data) || (data.arabicText is string && data.arabicText.size() <= 600)) &&
+        (!('transliteration' in data) || (data.transliteration is string && data.transliteration.size() <= 300)) &&
+        data.explanation is string && data.explanation.size() >= 2 && data.explanation.size() <= 2000 &&
+        (!('audioUrl' in data) || (data.audioUrl is string && data.audioUrl.size() <= 500)) &&
+        data.reference is string && data.reference.size() >= 1 && data.reference.size() <= 300;
+    }
+
+    function isValidCustomQuestion(data) {
+      return data.keys().hasAll(['authorId', 'level', 'question', 'options', 'correctIndex', 'explanation', 'createdAt']) &&
+        data.keys().hasOnly(['authorId', 'level', 'question', 'options', 'correctIndex', 'explanation', 'createdAt']) &&
+        isValidId(data.authorId) &&
+        data.level is int && data.level >= 1 && data.level <= 7 &&
+        data.question is string && data.question.size() >= 4 && data.question.size() <= 500 &&
+        data.options is list && data.options.size() >= 2 && data.options.size() <= 6 && data.options[0] is string &&
+        data.correctIndex is int && data.correctIndex >= 0 && data.correctIndex < data.options.size() &&
+        data.explanation is string && data.explanation.size() <= 600;
+    }
+
+    function isValidGameCategory(data) {
+      return data.keys().hasAll(['authorId', 'name', 'description', 'active', 'updatedAt']) &&
+        data.keys().hasOnly(['authorId', 'name', 'description', 'active', 'updatedAt']) &&
+        isValidId(data.authorId) &&
+        data.name is string && data.name.size() >= 2 && data.name.size() <= 80 &&
+        data.description is string && data.description.size() <= 300 &&
+        data.active is bool;
+    }
+
+    function isValidReference(data) {
+      return data.keys().hasAll(['authorId', 'title', 'author', 'riwayat', 'createdAt']) &&
+        data.keys().hasOnly(['authorId', 'title', 'author', 'riwayat', 'notes', 'createdAt']) &&
+        isValidId(data.authorId) &&
+        data.title is string && data.title.size() >= 2 && data.title.size() <= 160 &&
+        data.author is string && data.author.size() >= 2 && data.author.size() <= 120 &&
+        data.riwayat is string && data.riwayat.size() >= 2 && data.riwayat.size() <= 100 &&
+        (!('notes' in data) || (data.notes is string && data.notes.size() <= 500));
+    }
+
+    // --- Collection Rules ---
+
+    // Admins roster
+    match /admins/{adminUid} {
+      allow get: if isValidId(adminUid) && (isOwner(adminUid) || isAdmin());
+      allow list: if isAdmin();
+      allow create, update, delete: if isAdmin();
+    }
+
+    // User profiles (PII isolation: owner or admin only)
+    match /users/{userId} {
+      allow get: if isValidId(userId) && (isOwner(userId) || isAdmin());
+      allow list: if isAdmin();
+      allow create: if isValidId(userId) && isVerified() && isOwner(userId) &&
+        isValidUserProfile(incoming()) &&
+        incoming().uid == request.auth.uid &&
+        incoming().role == 'student' &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isValidId(userId) && isVerified() && isValidUserProfile(incoming()) && (
+        isAdmin() || (
+          isOwner(userId) &&
+          incoming().uid == existing().uid &&
+          incoming().role == existing().role &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().updatedAt == request.time &&
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'displayName', 'levelName', 'xp', 'stars', 'dailyGoalMinutes',
+            'todayMinutes', 'streakDays', 'completedLessonsCount',
+            'lastLessonId', 'lastLessonTitle', 'preferredSpeed', 'updatedAt'
+          ])
+        )
+      );
+      allow delete: if isValidId(userId) && isAdmin();
+
+      // Lesson progress subcollection
+      match /progress/{lessonId} {
+        allow get: if isValidId(userId) && isValidId(lessonId) && (isOwner(userId) || isAdmin());
+        allow list: if isSignedIn() && (isOwner(userId) || isAdmin()) && resource.data.ownerId == userId;
+        allow create: if isValidId(userId) && isValidId(lessonId) && isVerified() && isOwner(userId) &&
+          isValidLessonProgress(incoming()) &&
+          incoming().ownerId == request.auth.uid &&
+          incoming().lessonId == lessonId &&
+          incoming().updatedAt == request.time;
+        allow update: if isValidId(userId) && isValidId(lessonId) && isVerified() && isOwner(userId) &&
+          isValidLessonProgress(incoming()) &&
+          incoming().ownerId == existing().ownerId &&
+          incoming().lessonId == existing().lessonId &&
+          incoming().updatedAt == request.time &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['completed', 'stars', 'bestQuizScore', 'updatedAt']);
+        allow delete: if isValidId(userId) && isValidId(lessonId) && isAdmin();
+      }
+
+      // Quiz results subcollection (append-only for users)
+      match /quizResults/{resultId} {
+        allow get: if isValidId(userId) && isValidId(resultId) && (isOwner(userId) || isAdmin());
+        allow list: if isSignedIn() && (isOwner(userId) || isAdmin()) && resource.data.ownerId == userId;
+        allow create: if isValidId(userId) && isValidId(resultId) && isVerified() && isOwner(userId) &&
+          isValidQuizResult(incoming()) &&
+          incoming().ownerId == request.auth.uid &&
+          incoming().createdAt == request.time;
+        allow update: if isValidId(userId) && isValidId(resultId) && isAdmin() && isValidQuizResult(incoming());
+        allow delete: if isValidId(userId) && isValidId(resultId) && isAdmin();
+      }
+
+      // Game scores subcollection
+      match /gameScores/{gameId} {
+        allow get: if isValidId(userId) && isValidId(gameId) && (isOwner(userId) || isAdmin());
+        allow list: if isSignedIn() && (isOwner(userId) || isAdmin()) && resource.data.ownerId == userId;
+        allow create: if isValidId(userId) && isValidId(gameId) && isVerified() && isOwner(userId) &&
+          isValidGameScore(incoming()) &&
+          incoming().ownerId == request.auth.uid &&
+          incoming().gameId == gameId &&
+          incoming().updatedAt == request.time;
+        allow update: if isValidId(userId) && isValidId(gameId) && isVerified() && isOwner(userId) &&
+          isValidGameScore(incoming()) &&
+          incoming().ownerId == existing().ownerId &&
+          incoming().gameId == existing().gameId &&
+          incoming().updatedAt == request.time &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['bestScore', 'plays', 'bestDifficulty', 'updatedAt']);
+        allow delete: if isValidId(userId) && isValidId(gameId) && isAdmin();
+      }
+
+      // Activity logs subcollection (append-only for users)
+      match /activity/{activityId} {
+        allow get: if isValidId(userId) && isValidId(activityId) && (isOwner(userId) || isAdmin());
+        allow list: if isSignedIn() && (isOwner(userId) || isAdmin()) && resource.data.ownerId == userId;
+        allow create: if isValidId(userId) && isValidId(activityId) && isVerified() && isOwner(userId) &&
+          isValidActivityLog(incoming()) &&
+          incoming().ownerId == request.auth.uid &&
+          incoming().createdAt == request.time;
+        allow update: if false;
+        allow delete: if isValidId(userId) && isValidId(activityId) && isAdmin();
+      }
+    }
+
+    // Admin-managed curriculum & content collections
+    match /customLessons/{lessonId} {
+      allow get: if isValidId(lessonId) && isSignedIn();
+      allow list: if isAdmin() || (isSignedIn() && resource.data.level >= 1);
+      allow create: if isValidId(lessonId) && isAdmin() && isValidCustomLesson(incoming()) &&
+        incoming().authorId == request.auth.uid &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isValidId(lessonId) && isAdmin() && isValidCustomLesson(incoming()) &&
+        incoming().authorId == existing().authorId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'title', 'level', 'category', 'arabicText', 'transliteration',
+          'explanation', 'audioUrl', 'reference', 'updatedAt'
+        ]);
+      allow delete: if isValidId(lessonId) && isAdmin();
+    }
+
+    match /customQuestions/{questionId} {
+      allow get: if isValidId(questionId) && isSignedIn();
+      allow list: if isAdmin() || (isSignedIn() && resource.data.level >= 1);
+      allow create: if isValidId(questionId) && isAdmin() && isValidCustomQuestion(incoming()) &&
+        incoming().authorId == request.auth.uid &&
+        incoming().createdAt == request.time;
+      allow update: if isValidId(questionId) && isAdmin() && isValidCustomQuestion(incoming()) &&
+        incoming().authorId == existing().authorId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['level', 'question', 'options', 'correctIndex', 'explanation']);
+      allow delete: if isValidId(questionId) && isAdmin();
+    }
+
+    match /gameCategories/{categoryId} {
+      allow get: if isValidId(categoryId) && isSignedIn();
+      allow list: if isAdmin() || (isSignedIn() && resource.data.active == true);
+      allow create: if isValidId(categoryId) && isAdmin() && isValidGameCategory(incoming()) &&
+        incoming().authorId == request.auth.uid &&
+        incoming().updatedAt == request.time;
+      allow update: if isValidId(categoryId) && isAdmin() && isValidGameCategory(incoming()) &&
+        incoming().authorId == existing().authorId &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['name', 'description', 'active', 'updatedAt']);
+      allow delete: if isValidId(categoryId) && isAdmin();
+    }
+
+    match /references/{refId} {
+      allow get: if isValidId(refId) && isSignedIn();
+      allow list: if isAdmin() || (isSignedIn() && resource.data.riwayat is string);
+      allow create: if isValidId(refId) && isAdmin() && isValidReference(incoming()) &&
+        incoming().authorId == request.auth.uid &&
+        incoming().createdAt == request.time;
+      allow update: if isValidId(refId) && isAdmin() && isValidReference(incoming()) &&
+        incoming().authorId == existing().authorId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['title', 'author', 'riwayat', 'notes']);
+      allow delete: if isValidId(refId) && isAdmin();
+    }
+  }
+}

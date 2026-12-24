@@ -1,0 +1,392 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Profil pengguna dan ringkasan progres belajar di Mas Chalil Quran Learning.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "displayName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "role": {
+          "type": "string",
+          "enum": ["student", "admin"]
+        },
+        "levelName": {
+          "type": "string",
+          "enum": ["Pemula", "Berkembang", "Menengah", "Mahir"]
+        },
+        "xp": {
+          "type": "integer"
+        },
+        "stars": {
+          "type": "integer"
+        },
+        "dailyGoalMinutes": {
+          "type": "integer"
+        },
+        "todayMinutes": {
+          "type": "integer"
+        },
+        "streakDays": {
+          "type": "integer"
+        },
+        "completedLessonsCount": {
+          "type": "integer"
+        },
+        "lastLessonId": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "lastLessonTitle": {
+          "type": "string",
+          "maxLength": 160
+        },
+        "preferredSpeed": {
+          "type": "number"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["uid", "displayName", "role", "levelName", "xp", "stars", "dailyGoalMinutes", "todayMinutes", "completedLessonsCount", "createdAt", "updatedAt"]
+    },
+    "LessonProgress": {
+      "title": "LessonProgress",
+      "description": "Catatan penyelesaian materi per pengguna.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "lessonId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "level": {
+          "type": "integer"
+        },
+        "completed": {
+          "type": "boolean"
+        },
+        "stars": {
+          "type": "integer"
+        },
+        "bestQuizScore": {
+          "type": "integer"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["ownerId", "lessonId", "level", "completed", "stars", "bestQuizScore", "updatedAt"]
+    },
+    "QuizResult": {
+      "title": "QuizResult",
+      "description": "Riwayat hasil kuis dan ujian kenaikan level.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "quizId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "title": {
+          "type": "string",
+          "maxLength": 160
+        },
+        "level": {
+          "type": "integer"
+        },
+        "score": {
+          "type": "integer"
+        },
+        "totalQuestions": {
+          "type": "integer"
+        },
+        "passed": {
+          "type": "boolean"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["ownerId", "quizId", "title", "level", "score", "totalQuestions", "passed", "createdAt"]
+    },
+    "GameScore": {
+      "title": "GameScore",
+      "description": "Skor tertinggi permainan edukasi per pengguna.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "gameId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "title": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "bestScore": {
+          "type": "integer"
+        },
+        "plays": {
+          "type": "integer"
+        },
+        "bestDifficulty": {
+          "type": "string",
+          "enum": ["Pemula", "Menengah", "Mahir"]
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["ownerId", "gameId", "title", "bestScore", "plays", "bestDifficulty", "updatedAt"]
+    },
+    "ActivityLog": {
+      "title": "ActivityLog",
+      "description": "Riwayat aktivitas belajar pengguna.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "title": {
+          "type": "string",
+          "maxLength": 160
+        },
+        "category": {
+          "type": "string",
+          "enum": ["materi", "game", "kuis", "mushaf", "ustadz"]
+        },
+        "xpEarned": {
+          "type": "integer"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["ownerId", "title", "category", "xpEarned", "createdAt"]
+    },
+    "CustomLesson": {
+      "title": "CustomLesson",
+      "description": "Materi pembelajaran tambahan yang dikelola oleh admin.",
+      "type": "object",
+      "properties": {
+        "authorId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "title": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 160
+        },
+        "level": {
+          "type": "integer"
+        },
+        "category": {
+          "type": "string",
+          "maxLength": 80
+        },
+        "arabicText": {
+          "type": "string",
+          "maxLength": 600
+        },
+        "transliteration": {
+          "type": "string",
+          "maxLength": 300
+        },
+        "explanation": {
+          "type": "string",
+          "maxLength": 2000
+        },
+        "audioUrl": {
+          "type": "string",
+          "maxLength": 500
+        },
+        "reference": {
+          "type": "string",
+          "maxLength": 300
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["authorId", "title", "level", "category", "explanation", "reference", "createdAt", "updatedAt"]
+    },
+    "CustomQuestion": {
+      "title": "CustomQuestion",
+      "description": "Bank soal kuis tambahan yang dikelola oleh admin.",
+      "type": "object",
+      "properties": {
+        "authorId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "level": {
+          "type": "integer"
+        },
+        "question": {
+          "type": "string",
+          "minLength": 4,
+          "maxLength": 500
+        },
+        "options": {
+          "type": "array"
+        },
+        "correctIndex": {
+          "type": "integer"
+        },
+        "explanation": {
+          "type": "string",
+          "maxLength": 600
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["authorId", "level", "question", "options", "correctIndex", "explanation", "createdAt"]
+    },
+    "GameCategory": {
+      "title": "GameCategory",
+      "description": "Pengaturan kategori game edukasi oleh admin.",
+      "type": "object",
+      "properties": {
+        "authorId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "name": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 80
+        },
+        "description": {
+          "type": "string",
+          "maxLength": 300
+        },
+        "active": {
+          "type": "boolean"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["authorId", "name", "description", "active", "updatedAt"]
+    },
+    "ReferenceSource": {
+      "title": "ReferenceSource",
+      "description": "Sumber referensi Al-Qur'an dan kitab tajwid yang dikelola oleh admin.",
+      "type": "object",
+      "properties": {
+        "authorId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "title": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 160
+        },
+        "author": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "riwayat": {
+          "type": "string",
+          "maxLength": 100
+        },
+        "notes": {
+          "type": "string",
+          "maxLength": 500
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["authorId", "title", "author", "riwayat", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "UserProfile" },
+      "description": "Profil pengguna dan statistik progres belajar (hanya dapat dibaca/diubah oleh pemilik atau admin)."
+    },
+    "/users/{userId}/progress/{lessonId}": {
+      "schema": { "$ref": "LessonProgress" },
+      "description": "Status penyelesaian setiap materi oleh pengguna."
+    },
+    "/users/{userId}/quizResults/{resultId}": {
+      "schema": { "$ref": "QuizResult" },
+      "description": "Riwayat nilai kuis dan ujian kenaikan level pengguna."
+    },
+    "/users/{userId}/gameScores/{gameId}": {
+      "schema": { "$ref": "GameScore" },
+      "description": "Skor tertinggi setiap permainan edukasi."
+    },
+    "/users/{userId}/activity/{activityId}": {
+      "schema": { "$ref": "ActivityLog" },
+      "description": "Log aktivitas belajar terbaru pengguna."
+    },
+    "/customLessons/{lessonId}": {
+      "schema": { "$ref": "CustomLesson" },
+      "description": "Materi pembelajaran tambahan yang dikelola admin."
+    },
+    "/customQuestions/{questionId}": {
+      "schema": { "$ref": "CustomQuestion" },
+      "description": "Soal kuis tambahan yang dikelola admin."
+    },
+    "/gameCategories/{categoryId}": {
+      "schema": { "$ref": "GameCategory" },
+      "description": "Kategori permainan edukasi yang dikelola admin."
+    },
+    "/references/{refId}": {
+      "schema": { "$ref": "ReferenceSource" },
+      "description": "Referensi resmi Al-Qur'an dan kitab tajwid."
+    }
+  }
+}
